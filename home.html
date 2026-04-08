@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Paddy Crop Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+
+:root{
+  --green:#00ff87;
+  --green-mid:#00c96a;
+  --dark:#05130a;
+  --card-bg:rgba(255,255,255,0.04);
+  --card-border:rgba(0,255,135,0.12);
+}
+
+html,body{height:100%;overflow:hidden;}
+
+body{
+  font-family:'DM Sans',sans-serif;
+  background:var(--dark);
+  color:#fff;
+  cursor:none;
+}
+
+/* Custom Cursor */
+#cursor{
+  position:fixed;width:12px;height:12px;
+  background:var(--green);border-radius:50%;
+  pointer-events:none;z-index:9999;
+  transform:translate(-50%,-50%);
+  transition:width .2s,height .2s,opacity .2s;
+  mix-blend-mode:exclusion;
+}
+#cursor-ring{
+  position:fixed;width:40px;height:40px;
+  border:1px solid rgba(0,255,135,0.5);
+  border-radius:50%;pointer-events:none;z-index:9998;
+  transform:translate(-50%,-50%);
+  transition:transform .12s ease,width .2s,height .2s;
+}
+body:has(.btn:hover) #cursor{width:6px;height:6px;}
+body:has(.btn:hover) #cursor-ring{width:60px;height:60px;border-color:var(--green);}
+
+/* Scene canvas */
+#scene{position:fixed;inset:0;z-index:0;}
+
+/* Radial glow */
+.glow-center{
+  position:fixed;top:50%;left:50%;
+  width:700px;height:700px;
+  transform:translate(-50%,-50%);
+  background:radial-gradient(circle,rgba(0,255,135,0.07) 0%,transparent 70%);
+  z-index:1;pointer-events:none;
+  animation:pulse 4s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:.6;transform:translate(-50%,-50%) scale(1);}50%{opacity:1;transform:translate(-50%,-50%) scale(1.1);}}
+
+/* Main layout */
+.wrapper{
+  position:relative;z-index:10;
+  height:100vh;
+  display:grid;
+  grid-template-rows:auto 1fr auto;
+  padding:32px 48px;
+  max-width:1100px;
+  margin:0 auto;
+}
+
+/* Header */
+header{
+  display:flex;justify-content:space-between;align-items:center;
+  opacity:0;animation:slideDown .8s .1s ease forwards;
+}
+.logo{
+  display:flex;align-items:center;gap:10px;
+  font-family:'Syne',sans-serif;font-size:15px;letter-spacing:.08em;
+  color:rgba(255,255,255,0.5);text-transform:uppercase;
+}
+.logo-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--green);box-shadow:0 0 12px var(--green);
+  animation:blink 2s ease infinite;
+}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+.status-pill{
+  display:flex;align-items:center;gap:8px;
+  padding:8px 16px;border-radius:100px;
+  border:1px solid var(--card-border);
+  background:var(--card-bg);
+  font-size:13px;color:rgba(255,255,255,0.5);
+}
+.status-dot{width:6px;height:6px;border-radius:50%;background:#00ff87;animation:blink 1.5s ease infinite;}
+
+/* Hero */
+.hero{
+  display:flex;flex-direction:column;
+  justify-content:center;gap:28px;
+  padding-top:20px;
+}
+
+.eyebrow{
+  display:inline-flex;align-items:center;gap:10px;
+  font-size:12px;letter-spacing:.2em;text-transform:uppercase;
+  color:var(--green);font-family:'Syne',sans-serif;
+  opacity:0;animation:slideUp .7s .3s ease forwards;
+}
+.eyebrow-line{width:32px;height:1px;background:var(--green);}
+
+h1{
+  font-family:'Syne',sans-serif;
+  font-size:clamp(36px,5vw,66px);
+  font-weight:800;
+  line-height:1.05;
+  letter-spacing:-.02em;
+  opacity:0;animation:slideUp .7s .45s ease forwards;
+}
+h1 .accent{
+  color:transparent;
+  -webkit-text-stroke:1px rgba(0,255,135,0.6);
+  position:relative;
+}
+h1 .accent::after{
+  content:attr(data-text);
+  position:absolute;left:0;top:0;
+  color:var(--green);
+  -webkit-text-stroke:0;
+  clip-path:inset(0 100% 0 0);
+  animation:reveal 1.2s 1s ease forwards;
+}
+@keyframes reveal{to{clip-path:inset(0 0% 0 0);}}
+
+.desc{
+  font-size:16px;line-height:1.7;
+  color:rgba(255,255,255,0.45);
+  max-width:480px;
+  opacity:0;animation:slideUp .7s .6s ease forwards;
+}
+
+/* Feature chips */
+.chips{
+  display:flex;flex-wrap:wrap;gap:10px;
+  opacity:0;animation:slideUp .7s .75s ease forwards;
+}
+.chip{
+  padding:7px 14px;border-radius:100px;
+  border:1px solid rgba(255,255,255,0.08);
+  background:rgba(255,255,255,0.03);
+  font-size:12px;color:rgba(255,255,255,0.5);
+  transition:border-color .3s,color .3s,transform .2s;
+}
+.chip:hover{border-color:var(--green);color:var(--green);transform:translateY(-2px);}
+
+/* CTA row */
+.cta-row{
+  display:flex;align-items:center;gap:20px;flex-wrap:wrap;
+  opacity:0;animation:slideUp .7s .9s ease forwards;
+}
+
+.btn{
+  position:relative;overflow:hidden;
+  display:inline-flex;align-items:center;gap:10px;
+  padding:16px 36px;border-radius:100px;
+  font-family:'Syne',sans-serif;font-size:15px;font-weight:700;
+  text-decoration:none;color:#000;
+  background:var(--green);
+  border:none;cursor:none;
+  transition:transform .3s,box-shadow .3s;
+}
+.btn::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,0.3) 50%,transparent 60%);
+  transform:translateX(-100%);transition:transform .4s;
+}
+.btn:hover::before{transform:translateX(100%);}
+.btn:hover{transform:translateY(-3px);box-shadow:0 20px 50px rgba(0,255,135,0.35);}
+.btn:active{transform:translateY(-1px);}
+
+.btn-ghost{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:16px 28px;border-radius:100px;
+  font-size:14px;font-weight:500;
+  text-decoration:none;color:rgba(255,255,255,0.5);
+  border:1px solid rgba(255,255,255,0.1);
+  cursor:none;background:transparent;
+  transition:color .3s,border-color .3s,transform .3s;
+}
+.btn-ghost:hover{color:#fff;border-color:rgba(255,255,255,0.3);transform:translateY(-2px);}
+
+/* Stats row */
+.stats{
+  display:flex;gap:32px;flex-wrap:wrap;
+  padding:24px 0;
+  border-top:1px solid rgba(255,255,255,0.06);
+  opacity:0;animation:slideUp .7s 1.1s ease forwards;
+}
+.stat-item{display:flex;flex-direction:column;gap:4px;}
+.stat-num{
+  font-family:'Syne',sans-serif;font-size:26px;font-weight:800;
+  color:var(--green);
+  counter-reset:num var(--n);
+}
+.stat-label{font-size:12px;color:rgba(255,255,255,0.35);letter-spacing:.05em;}
+
+/* Side panel */
+.side-panel{
+  position:fixed;right:48px;top:50%;transform:translateY(-50%);
+  display:flex;flex-direction:column;gap:16px;
+  z-index:20;
+  opacity:0;animation:slideLeft .8s 1.2s ease forwards;
+}
+@keyframes slideLeft{from{opacity:0;transform:translateY(-50%) translateX(20px);}to{opacity:1;transform:translateY(-50%) translateX(0);}}
+
+.panel-card{
+  width:220px;
+  padding:16px;border-radius:16px;
+  border:1px solid var(--card-border);
+  background:rgba(5,19,10,0.8);
+  backdrop-filter:blur(20px);
+  transition:transform .3s,border-color .3s;
+  cursor:default;
+}
+.panel-card:hover{transform:translateX(-4px);border-color:rgba(0,255,135,0.3);}
+.panel-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.panel-card-title{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:rgba(255,255,255,0.4);}
+.panel-icon{font-size:18px;}
+.panel-val{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:#fff;}
+.panel-sub{font-size:11px;color:rgba(255,255,255,0.35);margin-top:2px;}
+.mini-bar{height:3px;border-radius:10px;background:rgba(255,255,255,0.06);margin-top:10px;overflow:hidden;}
+.mini-bar-fill{height:100%;border-radius:10px;background:var(--green);animation:barLoad 1.5s 1.5s ease forwards;transform-origin:left;}
+
+/* Footer */
+footer{
+  display:flex;justify-content:space-between;align-items:center;
+  font-size:12px;color:rgba(255,255,255,0.2);
+  padding-bottom:4px;
+  opacity:0;animation:slideUp .7s 1.3s ease forwards;
+}
+.footer-links{display:flex;gap:20px;}
+.footer-links a{color:rgba(255,255,255,0.2);text-decoration:none;transition:color .2s;}
+.footer-links a:hover{color:rgba(255,255,255,0.5);}
+
+/* Animations */
+@keyframes slideUp{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+@keyframes slideDown{from{opacity:0;transform:translateY(-20px);}to{opacity:1;transform:translateY(0);}}
+
+/* Ripple */
+.ripple{
+  position:fixed;pointer-events:none;z-index:5;
+  border-radius:50%;border:1px solid rgba(0,255,135,0.3);
+  transform:translate(-50%,-50%) scale(0);
+  animation:rippleOut .8s ease-out forwards;
+}
+@keyframes rippleOut{to{transform:translate(-50%,-50%) scale(4);opacity:0;}}
+
+/* Tooltip */
+.chip[data-tip]{position:relative;}
+.chip[data-tip]::after{
+  content:attr(data-tip);
+  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,0.9);color:#fff;
+  font-size:11px;padding:5px 10px;border-radius:6px;
+  white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .2s;border:1px solid var(--card-border);
+}
+.chip[data-tip]:hover::after{opacity:1;}
+
+/* Scan line effect on hover of main btn */
+.btn .scan{
+  position:absolute;inset:0;overflow:hidden;border-radius:inherit;
+}
+.btn .scan::after{
+  content:'';position:absolute;left:0;width:100%;height:2px;
+  background:rgba(255,255,255,0.4);
+  top:-2px;animation:scanning 2s 1.5s ease-in-out infinite;
+}
+@keyframes scanning{0%{top:-2px;}100%{top:102%;}}
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<canvas id="scene"></canvas>
+<div class="glow-center"></div>
+
+<div class="wrapper">
+  <header>
+    <div class="logo">
+      <div class="logo-dot"></div>
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      System Online
+    </div>
+  </header>
+
+  <div class="hero">
+    <div class="eyebrow">
+      <span class="eyebrow-line"></span>
+      Precision Agriculture Platform
+    </div>
+
+    <h1>
+      Smart Paddy<br>
+      <span class="accent" data-text="Identification">Identification</span><br>
+      &amp; Soil Analysis
+    </h1>
+
+    <p class="desc">
+      AI-powered detection of paddy crop health and soil suitability. 
+      Real-time insights, actionable recommendations.
+    </p>
+
+    <div class="chips">
+      <div class="chip" data-tip="98.4% model accuracy">🧠 Deep Learning</div>
+      <div class="chip" data-tip="Results in under 2 seconds">⚡ Real-Time</div>
+      <div class="chip" data-tip="Tailored crop advice">📊 Recommendations</div>
+    </div>
+
+    <div class="cta-row">
+      <a href="/detection" class="btn">
+        <div class="scan"></div>
+        <span>🔍</span>
+        Start Detection
+      </a>
+      <a href="/logout" class="btn-ghost">
+        🚪 Sign Out
+      </a>
+    </div>
+  </div>
+
+  <footer>
+    <span>© 2025 AI Agriculture System 🌱</span>
+    <div class="footer-links">
+      <a href="#">Docs</a>
+      <a href="#">API</a>
+      <a href="#">Support</a>
+    </div>
+  </footer>
+</div>
+
+<script>
+// Cursor
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{
+  mx=e.clientX;my=e.clientY;
+  cursor.style.left=mx+'px';cursor.style.top=my+'px';
+});
+(function loopRing(){
+  rx+=(mx-rx)*.12;ry+=(my-ry)*.12;
+  ring.style.left=rx+'px';ring.style.top=ry+'px';
+  requestAnimationFrame(loopRing);
+})();
+
+// Click ripple
+document.addEventListener('click',e=>{
+  const r=document.createElement('div');
+  r.className='ripple';
+  r.style.left=e.clientX+'px';r.style.top=e.clientY+'px';
+  r.style.width=r.style.height='80px';
+  document.body.appendChild(r);
+  setTimeout(()=>r.remove(),800);
+});
+
+// Particle canvas
+const canvas=document.getElementById('scene');
+const ctx=canvas.getContext('2d');
+let W,H,particles=[];
+
+function resize(){
+  W=canvas.width=window.innerWidth;
+  H=canvas.height=window.innerHeight;
+}
+resize();
+window.addEventListener('resize',resize);
+
+class Particle{
+  constructor(){this.reset();}
+  reset(){
+    this.x=Math.random()*W;
+    this.y=Math.random()*H;
+    this.size=Math.random()*1.5+.3;
+    this.speedX=(Math.random()-.5)*.3;
+    this.speedY=-Math.random()*.4-.1;
+    this.opacity=Math.random()*.4+.1;
+    this.life=0;this.maxLife=Math.random()*300+200;
+  }
+  update(){
+    this.x+=this.speedX+(mx/W-.5)*.2;
+    this.y+=this.speedY;
+    this.life++;
+    if(this.y<-10||this.life>this.maxLife)this.reset();
+  }
+  draw(){
+    ctx.save();
+    ctx.globalAlpha=this.opacity*(1-this.life/this.maxLife);
+    ctx.fillStyle='#00ff87';
+    ctx.shadowBlur=6;ctx.shadowColor='#00ff87';
+    ctx.beginPath();ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+}
+
+for(let i=0;i<120;i++)particles.push(new Particle());
+
+// Grid lines
+function drawGrid(){
+  ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle='rgba(0,255,135,0.03)';
+  ctx.lineWidth=.5;
+  const spacing=60;
+  for(let x=0;x<W;x+=spacing){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=spacing){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+  particles.forEach(p=>{p.update();p.draw();});
+  requestAnimationFrame(drawGrid);
+}
+drawGrid();
+
+// Animate stats counters
+function animateCount(el,target,suffix,duration){
+  const start=performance.now();
+  (function step(now){
+    const t=Math.min((now-start)/duration,1);
+    const ease=1-Math.pow(1-t,3);
+    const val=Math.round(ease*target);
+    el.textContent=val.toLocaleString()+suffix;
+    if(t<1)requestAnimationFrame(step);
+  })(start);
+}
+
+setTimeout(()=>{
+  animateCount(document.getElementById('s1'),24800,'',1800);
+  animateCount(document.getElementById('s2'),98,'%',1400);
+  animateCount(document.getElementById('s3'),3200,'',2000);
+  document.getElementById('soilScore').textContent='82/100';
+  document.getElementById('cropConf').textContent='94.2%';
+  document.getElementById('moisture').textContent='67%';
+  // Animate mini bars
+  document.querySelectorAll('.mini-bar-fill').forEach(bar=>{
+    const t=bar.style.getPropertyValue('--target')||bar.getAttribute('style').match(/--target:([\d%]+)/)?.[1];
+    bar.style.transition='width 1.5s ease';
+    bar.style.width=t||'70%';
+  });
+},1400);
+
+// Parallax on mouse
+document.addEventListener('mousemove',e=>{
+  const xp=(e.clientX/W-.5)*12;
+  const yp=(e.clientY/H-.5)*12;
+  document.querySelector('.glow-center').style.transform=
+    `translate(calc(-50% + ${xp}px), calc(-50% + ${yp}px))`;
+});
+</script>
+</body>
+</html>

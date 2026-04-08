@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>AI Paddy Crop Detection</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{
+--bg-1:#05130a;
+--bg-2:#0a2013;
+--accent:#00ff87;
+--accent-mid:#00c96a;
+--text:#f8fff9;
+--muted:rgba(255,255,255,0.72);
+--card-bg:rgba(255,255,255,0.08);
+--card-border:rgba(0,255,135,0.2);
+}
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Poppins',sans-serif;
+}
+
+/* Themed Background */
+
+body{
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+
+background:
+radial-gradient(circle at 15% 20%, rgba(0,255,135,0.2), transparent 30%),
+radial-gradient(circle at 80% 15%, rgba(0,201,106,0.14), transparent 28%),
+radial-gradient(circle at 70% 85%, rgba(0,255,135,0.2), transparent 30%),
+linear-gradient(160deg,var(--bg-1),var(--bg-2));
+color:var(--text);
+padding:20px;
+}
+
+/* Main Container */
+
+.container{
+
+width:100%;
+max-width:850px;
+
+padding:45px;
+
+border-radius:22px;
+
+background:var(--card-bg);
+border:1px solid var(--card-border);
+
+backdrop-filter:blur(18px);
+
+box-shadow:0 30px 70px rgba(0,0,0,0.6);
+
+animation:fadeUp 1s ease;
+
+text-align:center;
+}
+
+@keyframes fadeUp{
+from{
+opacity:0;
+transform:translateY(40px);
+}
+to{
+opacity:1;
+transform:translateY(0);
+}
+}
+
+/* Title */
+
+h1{
+font-size:30px;
+font-weight:700;
+color:var(--accent);
+margin-bottom:10px;
+}
+
+/* Subtitle */
+
+.subtitle{
+font-size:17px;
+color:var(--muted);
+margin-bottom:35px;
+}
+
+/* Upload Box */
+
+.upload-box{
+
+border:2px dashed var(--accent);
+
+border-radius:18px;
+
+padding:35px;
+
+background:rgba(0,0,0,0.38);
+
+transition:0.3s;
+}
+
+.upload-box:hover{
+
+background:rgba(0,0,0,0.52);
+}
+
+/* File Input */
+
+input[type="file"]{
+
+width:100%;
+padding:14px;
+
+font-size:16px;
+
+border-radius:10px;
+
+border:none;
+
+cursor:pointer;
+}
+
+/* Detect Button */
+
+.detect-btn{
+
+margin-top:25px;
+
+width:100%;
+
+padding:16px;
+
+font-size:20px;
+
+font-weight:600;
+
+border:none;
+
+border-radius:50px;
+
+cursor:pointer;
+
+color:#03200f;
+
+background:linear-gradient(135deg,var(--accent),var(--accent-mid));
+
+transition:0.4s;
+}
+
+.detect-btn:hover{
+
+transform:translateY(-5px) scale(1.03);
+
+box-shadow:0 15px 35px rgba(0,255,135,0.35);
+}
+
+/* Result Section */
+
+.result{
+
+margin-top:35px;
+
+padding:30px;
+
+border-radius:18px;
+
+background:rgba(0,0,0,0.45);
+
+animation:fadeUp 0.8s ease;
+}
+
+.result h2{
+
+font-size:24px;
+
+color:var(--accent);
+
+margin-bottom:15px;
+}
+
+/* Image Preview */
+
+.image-container{
+
+display:flex;
+
+justify-content:center;
+
+margin-top:20px;
+}
+
+.image-container img{
+
+width:300px;
+
+max-width:100%;
+
+border-radius:16px;
+
+border:3px solid var(--accent);
+
+box-shadow:0 0 20px rgba(0,255,135,0.45);
+
+transition:0.3s;
+}
+
+.image-container img:hover{
+
+transform:scale(1.05);
+}
+
+/* Suggestion Box */
+
+.suggestion{
+
+margin-top:20px;
+
+padding:18px;
+
+border-radius:12px;
+
+background:rgba(255,255,255,0.08);
+
+color:#b7ffd8;
+
+font-size:16px;
+
+white-space:pre-line;
+}
+
+/* Back Button */
+
+.back-btn{
+
+display:inline-block;
+
+margin-top:35px;
+
+padding:14px 34px;
+
+border-radius:40px;
+
+text-decoration:none;
+
+font-size:18px;
+
+font-weight:600;
+
+color:#03200f;
+
+background:linear-gradient(135deg,var(--accent),var(--accent-mid));
+
+transition:0.4s;
+}
+
+.back-btn:hover{
+
+transform:translateY(-4px);
+
+box-shadow:0 15px 35px rgba(0,255,135,0.35);
+}
+
+/* Mobile */
+
+@media(max-width:600px){
+
+h1{
+font-size:24px;
+}
+
+.container{
+padding:30px;
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🌾 AI Paddy Crop Detection</h1>
+
+<p class="subtitle">
+Upload a paddy crop image for AI-based disease detection and soil fertility recommendation
+</p>
+
+<form method="post" action="/detection" enctype="multipart/form-data">
+
+<div class="upload-box">
+
+<input type="file" name="image" required>
+
+</div>
+
+<button type="submit" class="detect-btn">
+
+🔍 Analyze Crop Image
+
+</button>
+
+</form>
+
+{% if predicted_class %}
+
+<div class="result">
+
+<h2>✅ Prediction Result: {{ predicted_class }}</h2>
+
+<div class="image-container">
+
+<img src="{{ image_path }}" alt="Uploaded Image">
+
+</div>
+
+<div class="suggestion">
+
+{{ suggestion_text }}
+
+</div>
+
+</div>
+
+{% endif %}
+
+<a href="/home" class="back-btn">
+
+🏠 Return to Home
+
+</a>
+
+</div>
+
+</body>
+</html>
